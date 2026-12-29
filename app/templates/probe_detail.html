@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% block title %}{{ probe.name }} - 接口健康检查{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1 class="page-title">{{ probe.name }}
+      <span class="badge badge-{{ probe.last_status }}">{{ probe.last_status }}</span>
+    </h1>
+    <p class="page-sub">{{ probe.method }} {{ probe.url }}</p>
+  </div>
+  <div class="head-actions">
+    <button class="btn" data-action="test-probe" data-id="{{ probe.id }}">立即测试</button>
+    <a class="btn btn-primary" href="/probes/{{ probe.id }}/edit">编辑</a>
+  </div>
+</div>
+
+<div id="test-result" class="hidden"></div>
+
+<div class="grid-2">
+  <section class="card">
+    <h2 class="card-title">基本信息</h2>
+    <dl class="kv">
+      <dt>地址</dt><dd class="mono">{{ probe.method }} {{ probe.url }}</dd>
+      <dt>规则组合</dt><dd>{{ probe.rule_mode }}（{{ '全部满足' if probe.rule_mode == 'all' else '任一满足' }}）</dd>
+      <dt>检查间隔</dt><dd>{{ probe.interval_seconds }} 秒</dd>
+      <dt>超时</dt><dd>{{ probe.timeout_seconds }} 秒</dd>
+      <dt>失败阈值</dt><dd>连续失败 {{ probe.fail_threshold }} 次告警</dd>
+      <dt>告警冷却</dt><dd>{{ probe.cooldown_minutes }} 分钟</dd>
+      <dt>SMTP 源</dt><dd>{{ probe.smtp_source.name if probe.smtp_source else '未指定（使用默认源）' }}</dd>
+      <dt>连续失败</dt><dd>{{ probe.fail_count }}</dd>
+      <dt>最近错误</dt><dd>{{ probe.last_error or '-' }}</dd>
+    </dl>
+  </section>
+
+  <section class="card">
+    <h2 class="card-title">告警收件人</h2>
+    <p class="hint">在编辑页勾选需要通知的收件人，或到「设置 → 收件人库」维护人员名单。</p>
+    {% if recipients %}
+    <ul class="list">
+      {% for r in recipients %}
+      <li>
+        <span>
+          {% if r.name %}<strong>{{ r.name }}</strong> {% endif %}
+          <span class="mono">{{ r.email }}</span>
+          {{ '（已停用）' if not r.enabled }}
+        </span>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="empty">尚未勾选收件人。</p>
+    {% endif %}
+    <div class="form-actions">
+      <a class="btn" href="/probes/{{ probe.id }}/edit">配置收件人与规则</a>
+    </div>
+  </section>
+</div>
+
+<section class="card">
+  <h2 class="card-title">响应规则</h2>
+  <p class="hint">规则在探针编辑页可视化配置；此处可快速删除单条规则。</p>
+  {% if rules %}
+  <table class="table">
+    <thead>
+      <tr><th>ID</th><th>断言对象</th><th>路径</th><th>操作符</th><th>期望值</th><th>级别</th><th>启用</th><th>操作</th></tr>
+    </thead>
+    <tbody>
+      {% for r in rules %}
+      <tr>
+        <td class="mono">{{ r.id }}</td>
+        <td>{{ r.target_type }}</td>
+        <td class="mono">{{ r.path or '-' }}</td>
+        <td class="mono">{{ r.operator }}</td>
+        <td class="mono">{{ r.expected_json or '-' }}</td>
+        <td><span class="badge badge-{{ r.severity }}">{{ r.severity }}</span></td>
+        <td>{{ '是' if r.enabled else '否' }}</td>
+        <td><button class="btn-link danger" data-action="delete-rule" data-id="{{ r.id }}">删除</button></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="empty">未配置规则时，仅以 HTTP 2xx 作为通过依据。</p>
+  {% endif %}
+</section>
+
+<section class="card">
+  <h2 class="card-title">最近探测结果</h2>
+  {% if results %}
+  <table class="table">
+    <thead>
+      <tr><th>时间</th><th>结果</th><th>状态码</th><th>耗时</th><th>说明</th></tr>
+    </thead>
+    <tbody>
+      {% for r in results %}
+      <tr>
+        <td class="mono">{{ r.created_at.strftime('%Y-%m-%d %H:%M:%S') }}</td>
+        <td><span class="badge badge-{{ 'up' if r.ok else 'down' }}">{{ '成功' if r.ok else '失败' }}</span></td>
+        <td class="mono">{{ r.http_status or '-' }}</td>
+        <td class="mono">{{ r.latency_ms or '-' }} ms</td>
+        <td class="truncate">{{ r.message or '-' }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="empty">暂无探测记录。</p>
+  {% endif %}
+</section>
+{% endblock %}

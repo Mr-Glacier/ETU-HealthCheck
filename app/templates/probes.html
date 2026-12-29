@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}探针列表 - 接口健康检查{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1 class="page-title">探针列表</h1>
+    <p class="page-sub">共 {{ probes|length }} 个探针</p>
+  </div>
+  <div class="head-actions">
+    <a class="btn btn-primary" href="/probes/new">新建探针</a>
+  </div>
+</div>
+
+<section class="card">
+  {% if probes %}
+  <table class="table">
+    <thead>
+      <tr>
+        <th>ID</th><th>名称</th><th>方法</th><th>地址</th>
+        <th>间隔</th><th>超时</th><th>状态</th><th>启用</th><th>操作</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for p in probes %}
+      <tr>
+        <td class="mono">{{ p.id }}</td>
+        <td><a href="/probes/{{ p.id }}">{{ p.name }}</a></td>
+        <td class="mono">{{ p.method }}</td>
+        <td class="mono truncate-url">{{ p.url }}</td>
+        <td>{{ p.interval_seconds }}s</td>
+        <td>{{ p.timeout_seconds }}s</td>
+        <td><span class="badge badge-{{ p.last_status }}">{{ p.last_status }}</span></td>
+        <td>
+          {% if p.enabled %}
+            <span class="badge badge-up">启用</span>
+          {% else %}
+            <span class="badge badge-suppressed">停用</span>
+          {% endif %}
+        </td>
+        <td class="actions">
+          <a href="/probes/{{ p.id }}">详情</a>
+          <a href="/probes/{{ p.id }}/edit">编辑</a>
+          <button class="btn-link" data-action="toggle-probe"
+                  data-id="{{ p.id }}" data-enabled="{{ '1' if p.enabled else '0' }}">
+            {{ '停用' if p.enabled else '启用' }}
+          </button>
+          <button class="btn-link danger" data-action="delete-probe" data-id="{{ p.id }}">删除</button>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="empty">还没有探针。</p>
+  {% endif %}
+</section>
+{% endblock %}

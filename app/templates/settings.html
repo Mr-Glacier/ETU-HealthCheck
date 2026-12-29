@@ -1,0 +1,190 @@
+{% extends "base.html" %}
+{% block title %}系统设置 - 接口健康检查{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1 class="page-title">系统设置</h1>
+    <p class="page-sub">SMTP 发信源、收件人库与安全白名单</p>
+  </div>
+</div>
+
+<section class="card">
+  <h2 class="card-title">SMTP 发信源</h2>
+  <p class="hint">可配置多个发信源；探针配置时选择使用哪一个。</p>
+
+  <ul class="list">
+    {% for s in smtp_sources %}
+    <li>
+      <span>
+        <strong>{{ s.name }}</strong>
+        <span class="mono">{{ s.username }}@{{ s.host }}:{{ s.port }}</span>
+        <span class="hint">{{ 'SSL' if s.use_ssl else 'STARTTLS' }} · 发件人 {{ s.from_addr }}</span>
+        {{ '（已停用）' if not s.enabled }}
+      </span>
+      <span class="actions">
+        <button class="btn-link" data-action="edit-smtp-source" data-id="{{ s.id }}"
+                data-name="{{ s.name }}" data-host="{{ s.host }}" data-port="{{ s.port }}"
+                data-username="{{ s.username }}" data-from-addr="{{ s.from_addr }}"
+                data-use-ssl="{{ '1' if s.use_ssl else '0' }}"
+                data-enabled="{{ '1' if s.enabled else '0' }}">编辑</button>
+        <button class="btn-link danger" data-action="delete-smtp-source" data-id="{{ s.id }}">删除</button>
+      </span>
+    </li>
+    {% else %}
+    <li class="empty">尚未配置 SMTP 发信源。</li>
+    {% endfor %}
+  </ul>
+
+  <div class="form-actions">
+    <button class="btn btn-primary" type="button" data-action="toggle-smtp-form">新增 SMTP 源</button>
+  </div>
+
+  <form class="probe-form hidden" data-action="save-smtp" id="smtp-form" style="margin-top:14px;">
+    <div class="form-grid">
+      <label class="field">
+        <span>名称</span>
+        <input type="text" name="name" maxlength="128" required placeholder="例如：默认 / 运维告警">
+      </label>
+      <label class="field">
+        <span>主机</span>
+        <input type="text" name="host" required placeholder="smtp.example.com">
+      </label>
+      <label class="field">
+        <span>端口</span>
+        <input type="number" name="port" min="1" max="65535" required value="465">
+      </label>
+      <label class="field">
+        <span>账号</span>
+        <input type="text" name="username" required>
+      </label>
+      <label class="field">
+        <span>密码</span>
+        <input type="password" name="password" placeholder="留空表示不修改">
+      </label>
+      <label class="field">
+        <span>发件人</span>
+        <input type="text" name="from_addr" required>
+      </label>
+      <label class="field checkbox">
+        <input type="checkbox" name="use_ssl" checked>
+        <span>使用 SSL（465）；关闭则用 STARTTLS（587）</span>
+      </label>
+      <label class="field checkbox">
+        <input type="checkbox" name="enabled" checked>
+        <span>启用该源</span>
+      </label>
+    </div>
+    <div class="form-actions">
+      <button class="btn btn-primary" type="submit">保存</button>
+      <button class="btn" type="button" data-action="toggle-smtp-form">取消</button>
+    </div>
+    <div class="form-error hidden" data-role="form-error"></div>
+  </form>
+</section>
+
+<section class="card">
+  <h2 class="card-title">收件人库</h2>
+  <p class="hint">维护人员名单；配置探针时直接勾选。</p>
+  <form class="inline-form" data-action="add-recipient">
+    <label class="field">
+      <span>姓名（可选）</span>
+      <input type="text" name="name" maxlength="128" placeholder="张三">
+    </label>
+    <label class="field">
+      <span>邮箱</span>
+      <input type="email" name="email" placeholder="ops@example.com" required>
+    </label>
+    <button class="btn btn-primary" type="submit">添加</button>
+  </form>
+  <ul class="list">
+    {% for r in recipients %}
+    <li>
+      <span>
+        {% if r.name %}<strong>{{ r.name }}</strong> {% endif %}
+        <span class="mono">{{ r.email }}</span>
+        {{ '（已停用）' if not r.enabled }}
+      </span>
+      <span class="actions">
+        <button class="btn-link" data-action="toggle-recipient" data-id="{{ r.id }}"
+                data-enabled="{{ '1' if r.enabled else '0' }}">{{ '停用' if r.enabled else '启用' }}</button>
+        <button class="btn-link danger" data-action="delete-recipient" data-id="{{ r.id }}">删除</button>
+      </span>
+    </li>
+    {% else %}
+    <li class="empty">收件人库为空。</li>
+    {% endfor %}
+  </ul>
+</section>
+
+<section class="card">
+  <h2 class="card-title">测试邮件</h2>
+  <form class="inline-form" data-action="test-smtp" data-id="{{ smtp_sources[0].id if smtp_sources else '' }}">
+    <label class="field">
+      <span>SMTP 源</span>
+      <select name="source_id" data-role="test-source">
+        {% for s in smtp_sources %}
+        <option value="{{ s.id }}">{{ s.name }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label class="field">
+      <span>测试收件地址</span>
+      <input type="email" name="email" placeholder="ops@example.com" required>
+    </label>
+    <button class="btn btn-primary" type="submit">发送测试邮件</button>
+  </form>
+  <p class="hint">未配置任何 SMTP 源时，将使用环境变量中的 SMTP 配置发送。</p>
+</section>
+
+<section class="card">
+  <h2 class="card-title">SSRF 域名白名单</h2>
+  <p class="hint">留空表示不限制域名（仍会阻断内网地址）。支持 <code>*.example.com</code> 通配。</p>
+  <form class="inline-form" data-action="add-allowlist">
+    <input type="text" name="pattern" placeholder="api.example.com" required>
+    <button class="btn btn-primary" type="submit">添加</button>
+  </form>
+  <ul class="list">
+    {% for item in allowlist %}
+    <li>
+      <span class="mono">{{ item.pattern }}</span>
+      <button class="btn-link danger" data-action="delete-allowlist" data-id="{{ item.id }}">删除</button>
+    </li>
+    {% else %}
+    <li class="empty">未配置白名单。</li>
+    {% endfor %}
+  </ul>
+</section>
+
+<section class="card">
+  <h2 class="card-title">修改密码</h2>
+  <p class="hint">当前账号：<strong>{{ user.username }}</strong>。修改成功后需要重新登录。</p>
+  <form class="probe-form" data-action="change-password">
+    <div class="form-grid">
+      <label class="field">
+        <span>原密码</span>
+        <input type="password" name="old_password" autocomplete="current-password" required>
+      </label>
+      <label class="field">
+        <span>新密码</span>
+        <input type="password" name="new_password" autocomplete="new-password" minlength="8" required>
+      </label>
+      <label class="field">
+        <span>确认新密码</span>
+        <input type="password" name="confirm_password" autocomplete="new-password" minlength="8" required>
+      </label>
+    </div>
+    <div class="form-actions">
+      <button class="btn btn-primary" type="submit">保存新密码</button>
+    </div>
+    <div class="form-error hidden" data-role="form-error"></div>
+  </form>
+</section>
+
+<section class="card">
+  <h2 class="card-title">调度状态</h2>
+  <p class="hint">探针的定时任务由 APScheduler 注册。若未安装 apscheduler，则不会自动探测。</p>
+  <button class="btn" data-action="reload-scheduler">重载调度任务</button>
+  <div data-role="scheduler-status" class="hint"></div>
+</section>
+{% endblock %}

@@ -1,0 +1,174 @@
+{% extends "base.html" %}
+{% block title %}看板 - 接口健康检查{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1 class="page-title">看板</h1>
+    <p class="page-sub">所有探针的健康状况总览</p>
+  </div>
+  <div class="head-actions">
+    <a class="btn" href="/probes">全部探针</a>
+    <a class="btn btn-primary" href="/probes/new">新建探针</a>
+  </div>
+</div>
+
+<section class="card card-hero">
+  <div class="card-head">
+    <h2 class="card-title">整体健康度</h2>
+    <a class="btn-link" href="/probes">管理探针</a>
+  </div>
+  <div class="health">
+    <div class="ring" style="--pct: {{ health_pct }}; --ring-color: {{ health_color }}">
+      <div class="ring-inner">
+        {% if summary.total %}
+          <div>
+            <div class="ring-value">{{ health_pct }}%</div>
+            <div class="ring-label">健康率</div>
+          </div>
+        {% else %}
+          <div class="ring-empty">—</div>
+        {% endif %}
+      </div>
+    </div>
+    <div class="health-detail">
+      <div class="health-bar">
+        <div class="health-seg seg-up" style="width: {{ pct_up }}%"></div>
+        <div class="health-seg seg-down" style="width: {{ pct_down }}%"></div>
+        <div class="health-seg seg-unknown" style="width: {{ pct_unknown }}%"></div>
+      </div>
+      <div class="legend">
+        <span class="legend-item">
+          <span class="legend-dot" style="background: var(--success)"></span>
+          正常 <span class="legend-num">{{ summary.up }}</span>
+        </span>
+        <span class="legend-item">
+          <span class="legend-dot" style="background: var(--danger)"></span>
+          异常 <span class="legend-num">{{ summary.down }}</span>
+        </span>
+        <span class="legend-item">
+          <span class="legend-dot" style="background: var(--text-faint)"></span>
+          未探测 <span class="legend-num">{{ summary.unknown }}</span>
+        </span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="stat-row">
+  <div class="stat stat-info">
+    <div class="stat-top">
+      <div class="stat-label">探针总数</div>
+      <span class="stat-icon" aria-hidden="true">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+             stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/>
+          <rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>
+        </svg>
+      </span>
+    </div>
+    <div class="stat-value">{{ summary.total }}</div>
+    <div class="stat-foot">已配置的监控目标</div>
+  </div>
+
+  <div class="stat stat-ok">
+    <div class="stat-top">
+      <div class="stat-label">正常</div>
+      <span class="stat-icon" aria-hidden="true">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"
+             stroke-linecap="round" stroke-linejoin="round">
+          <path d="M20 6L9 17l-5-5"/>
+        </svg>
+      </span>
+    </div>
+    <div class="stat-value">{{ summary.up }}</div>
+    <div class="stat-foot">最近一次探测通过</div>
+  </div>
+
+  <div class="stat stat-bad">
+    <div class="stat-top">
+      <div class="stat-label">异常</div>
+      <span class="stat-icon" aria-hidden="true">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"
+             stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 9v4M12 17h.01"/>
+          <path d="M10.3 3.9L1.8 18a2 2 0 001.7 3h17a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z"/>
+        </svg>
+      </span>
+    </div>
+    <div class="stat-value">{{ summary.down }}</div>
+    <div class="stat-foot">最近一次探测失败</div>
+  </div>
+
+  <div class="stat stat-warn">
+    <div class="stat-top">
+      <div class="stat-label">未探测</div>
+      <span class="stat-icon" aria-hidden="true">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+             stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>
+        </svg>
+      </span>
+    </div>
+    <div class="stat-value">{{ summary.unknown }}</div>
+    <div class="stat-foot">尚未执行探测</div>
+  </div>
+</div>
+
+<section class="card">
+  <div class="card-head">
+    <h2 class="card-title">探针状态</h2>
+    <a class="btn-link" href="/probes">查看全部</a>
+  </div>
+  {% if probes %}
+  <table class="table">
+    <thead>
+      <tr><th>名称</th><th>地址</th><th>状态</th><th>连续失败</th><th>最近错误</th><th></th></tr>
+    </thead>
+    <tbody>
+      {% for p in probes %}
+      <tr>
+        <td><a href="/probes/{{ p.id }}">{{ p.name }}</a></td>
+        <td class="mono truncate-url">{{ p.method }} {{ p.url }}</td>
+        <td><span class="badge badge-{{ p.last_status }}">{{ p.last_status }}</span></td>
+        <td>{{ p.fail_count }}</td>
+        <td class="truncate">{{ p.last_error or '-' }}</td>
+        <td class="actions">
+          <a href="/probes/{{ p.id }}/edit">编辑</a>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="empty">还没有探针，先创建一个吧。</p>
+  {% endif %}
+</section>
+
+<section class="card">
+  <div class="card-head">
+    <h2 class="card-title">最近告警</h2>
+    <a class="btn-link" href="/alerts">查看全部</a>
+  </div>
+  {% if recent_alerts %}
+  <table class="table">
+    <thead>
+      <tr><th>时间</th><th>探针</th><th>级别</th><th>状态</th><th>收件人</th></tr>
+    </thead>
+    <tbody>
+      {% for a in recent_alerts %}
+      <tr>
+        <td class="mono">{{ a.created_at.strftime('%Y-%m-%d %H:%M:%S') }}</td>
+        <td><a href="/probes/{{ a.probe_id }}">{{ probe_names.get(a.probe_id, '-') }}</a></td>
+        <td><span class="badge badge-{{ a.level }}">{{ a.level }}</span></td>
+        <td><span class="badge badge-{{ a.status }}">{{ a.status }}</span></td>
+        <td class="mono truncate-url">{{ a.recipients or '-' }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="empty">暂无告警记录。</p>
+  {% endif %}
+</section>
+{% endblock %}

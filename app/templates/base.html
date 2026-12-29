@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}接口健康检查{% endblock %}</title>
+  <meta name="csrf-token" content="{{ csrf_token }}">
+  <link rel="stylesheet" href="/static/app.css?v={{ static_version }}">
+</head>
+<body class="{% block body_class %}{% endblock %}">
+  <header class="topbar" data-role="topbar">
+    <a class="brand" href="/">
+      <span class="brand-mark" aria-hidden="true">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4"
+             stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 12h4l3 8 4-16 3 8h4"/>
+        </svg>
+      </span>
+      接口健康检查
+    </a>
+    <nav class="nav">
+      <a href="/" {{ 'class=nav-active' if active_nav == 'dashboard' }}>看板</a>
+      <a href="/probes" {{ 'class=nav-active' if active_nav == 'probes' }}>探针</a>
+      <a href="/alerts" {{ 'class=nav-active' if active_nav == 'alerts' }}>告警</a>
+      <a href="/settings" {{ 'class=nav-active' if active_nav == 'settings' }}>设置</a>
+    </nav>
+    <div class="user">
+      {% if user %}
+        <span class="avatar" aria-hidden="true">{{ user.username[:1] }}</span>
+        <span>{{ user.username }}</span>
+        <a class="btn-link" href="/logout">退出</a>
+      {% endif %}
+    </div>
+  </header>
+
+  <main class="container">
+    {% block content %}{% endblock %}
+  </main>
+
+  <script src="/static/app.js?v={{ static_version }}" defer></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

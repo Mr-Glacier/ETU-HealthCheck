@@ -1,0 +1,187 @@
+{% extends "base.html" %}
+{% block title %}{{ '编辑探针' if probe else '新建探针' }} - 接口健康检查{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1 class="page-title">{{ '编辑探针' if probe else '新建探针' }}</h1>
+    <p class="page-sub">配置探测目标、告警来源、收件人与响应规则</p>
+  </div>
+</div>
+
+<form class="probe-form" data-action="save-probe" data-id="{{ probe.id if probe else '' }}">
+  <section class="card">
+    <h2 class="card-title">基本信息</h2>
+    <div class="form-grid">
+      <label class="field">
+        <span>名称</span>
+        <input type="text" name="name" maxlength="128" required
+               value="{{ probe.name if probe else '' }}">
+      </label>
+      <label class="field">
+        <span>方法</span>
+        <select name="method">
+          {% for m in ['GET','POST','PUT','PATCH','DELETE','HEAD','OPTIONS'] %}
+          <option value="{{ m }}" {{ 'selected' if probe and probe.method == m }}>{{ m }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label class="field span-2">
+        <span>URL</span>
+        <input type="text" name="url" maxlength="2048" required
+               value="{{ probe.url if probe else '' }}"
+               placeholder="https://api.example.com/health">
+      </label>
+      <label class="field span-2">
+        <span>请求头（JSON 对象）</span>
+        <textarea name="headers" rows="3"
+                  placeholder='{"Accept": "application/json"}'>{{ probe.headers_json if probe else '{}' }}</textarea>
+      </label>
+      <label class="field span-2">
+        <span>请求体（JSON，可空）</span>
+        <textarea name="body" rows="3" placeholder="null">{{ probe.body_json if probe and probe.body_json else '' }}</textarea>
+      </label>
+      <label class="field">
+        <span>规则组合</span>
+        <select name="rule_mode">
+          <option value="all" {{ 'selected' if not probe or probe.rule_mode == 'all' }}>全部满足 (all)</option>
+          <option value="any" {{ 'selected' if probe and probe.rule_mode == 'any' }}>任一满足 (any)</option>
+        </select>
+      </label>
+      <label class="field">
+        <span>检查间隔（秒）</span>
+        <input type="number" name="interval_seconds" min="10" max="86400" required
+               value="{{ probe.interval_seconds if probe else 300 }}">
+      </label>
+      <label class="field">
+        <span>超时（秒）</span>
+        <input type="number" name="timeout_seconds" min="1" max="120" required
+               value="{{ probe.timeout_seconds if probe else 15 }}">
+      </label>
+      <label class="field">
+        <span>失败阈值（连续几次告警）</span>
+        <input type="number" name="fail_threshold" min="1" max="100" required
+               value="{{ probe.fail_threshold if probe else 3 }}">
+      </label>
+      <label class="field">
+        <span>告警冷却（分钟）</span>
+        <input type="number" name="cooldown_minutes" min="0" max="1440" required
+               value="{{ probe.cooldown_minutes if probe else 30 }}">
+      </label>
+      <label class="field checkbox">
+        <input type="checkbox" name="enabled" {{ 'checked' if not probe or probe.enabled }}>
+        <span>启用该探针</span>
+      </label>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2 class="card-title">告警发送</h2>
+    <div class="form-grid">
+      <label class="field span-2">
+        <span>SMTP 源</span>
+        <select name="smtp_source_id">
+          <option value="">未指定（使用第一个启用的源）</option>
+          {% for s in smtp_sources %}
+          <option value="{{ s.id }}" {{ 'selected' if probe and probe.smtp_source_id == s.id }}>
+            {{ s.name }} · {{ s.host }}:{{ s.port }}{{ '（已停用）' if not s.enabled }}
+          </option>
+          {% endfor %}
+        </select>
+      </label>
+    </div>
+
+    <h3 style="font-size:14px;margin:16px 0 8px;">收件人（勾选需要通知的人）</h3>
+    {% if recipients %}
+    <div class="check-list">
+      {% for r in recipients %}
+      <label class="check-item">
+        <input type="checkbox" name="recipient_ids" value="{{ r.id }}"
+               {{ 'checked' if r.id in selected_recipient_ids }}>
+        {% if r.name %}<span class="name">{{ r.name }}</span>{% endif %}
+        <span class="mail mono">{{ r.email }}</span>
+        {{ '（停用）' if not r.enabled }}
+      </label>
+      {% endfor %}
+    </div>
+    {% else %}
+    <p class="empty">收件人库为空，请先到「设置 → 收件人库」添加。</p>
+    {% endif %}
+  </section>
+
+  <section class="card">
+    <h2 class="card-title">响应规则</h2>
+    <p class="hint">未配置规则时，仅以 HTTP 2xx 作为通过依据。</p>
+
+    <div class="rule-rows" data-role="rules-host">
+      {% for r in rules %}
+      <div class="rule-row">
+        <span class="rule-index" data-role="rule-index">{{ loop.index }}</span>
+        <select data-role="rule-target">
+          {% for t in ['http_status','json_path','response_time','body_contains','header'] %}
+          <option value="{{ t }}" {{ 'selected' if r.target_type == t }}>{{ t }}</option>
+          {% endfor %}
+        </select>
+        <select data-role="rule-operator">
+          {% for o in ['eq','ne','gt','gte','lt','lte','contains','not_contains','exists','not_exists','regex','in','len_eq','len_gte'] %}
+          <option value="{{ o }}" {{ 'selected' if r.operator == o }}>{{ o }}</option>
+          {% endfor %}
+        </select>
+        <input type="text" data-role="rule-path" value="{{ r.path or '' }}" placeholder="路径（json_path/header 必填）">
+        <input type="text" data-role="rule-expected" value="{{ r.expected_json if r.expected_json is not none else '' }}" placeholder="期望值">
+        <select data-role="rule-severity">
+          {% for s in ['critical','warning','info'] %}
+          <option value="{{ s }}" {{ 'selected' if r.severity == s }}>{{ s }}</option>
+          {% endfor %}
+        </select>
+        <label class="check-item">
+          <input type="checkbox" data-role="rule-enabled" {{ 'checked' if r.enabled }}>
+          <span>启用</span>
+        </label>
+        <button type="button" class="btn-link danger" data-action="remove-rule-row">删除</button>
+      </div>
+      {% endfor %}
+    </div>
+
+    <div class="form-actions">
+      <button type="button" class="btn" data-action="add-rule-row">添加规则行</button>
+    </div>
+
+    <template data-role="rule-template">
+      <div class="rule-row">
+        <span class="rule-index" data-role="rule-index">1</span>
+        <select data-role="rule-target">
+          {% for t in ['http_status','json_path','response_time','body_contains','header'] %}
+          <option value="{{ t }}">{{ t }}</option>
+          {% endfor %}
+        </select>
+        <select data-role="rule-operator">
+          {% for o in ['eq','ne','gt','gte','lt','lte','contains','not_contains','exists','not_exists','regex','in','len_eq','len_gte'] %}
+          <option value="{{ o }}">{{ o }}</option>
+          {% endfor %}
+        </select>
+        <input type="text" data-role="rule-path" placeholder="路径（json_path/header 必填）">
+        <input type="text" data-role="rule-expected" placeholder="期望值">
+        <select data-role="rule-severity">
+          {% for s in ['critical','warning','info'] %}
+          <option value="{{ s }}">{{ s }}</option>
+          {% endfor %}
+        </select>
+        <label class="check-item">
+          <input type="checkbox" data-role="rule-enabled" checked>
+          <span>启用</span>
+        </label>
+        <button type="button" class="btn-link danger" data-action="remove-rule-row">删除</button>
+      </div>
+    </template>
+  </section>
+
+  <section class="card">
+    <div class="form-actions">
+      <button class="btn btn-primary" type="submit">保存</button>
+      <a class="btn" href="/probes">取消</a>
+    </div>
+    <div class="form-error hidden" data-role="form-error"></div>
+  </section>
+</form>
+{% endblock %}
