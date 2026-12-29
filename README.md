@@ -103,7 +103,23 @@ python main.py                 # 启动服务
 | http://127.0.0.1:8000/docs | 接口文档 |
 | http://127.0.0.1:8000/healthz | 健康检查 |
 
-### 4. 首次配置流程
+### 4. Docker 部署（可选）
+
+```bash
+docker build -t etu-healthcheck .
+
+docker run -d --name healthcheck -p 8000:8000 \
+  -e APP_SECRET_KEY=change-me-to-a-long-random-string \
+  -e ADMIN_USERNAME=admin \
+  -e ADMIN_PASSWORD=change-me \
+  -e FERNET_KEY=your-fernet-key \
+  -v etu-data:/app/data \
+  etu-healthcheck
+```
+
+`FERNET_KEY` 可用 `python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"` 生成。数据库保存在 `etu-data` 卷中，重建容器不会丢失数据。
+
+### 5. 首次配置流程
 
 1. 用 `ADMIN_USERNAME` / `ADMIN_PASSWORD` 登录。
 2. 「设置 → SMTP 发信源」：新增发信源，用「测试邮件」确认可用。
@@ -112,7 +128,7 @@ python main.py                 # 启动服务
 5. 「探针 → 新建探针」：填写地址、勾选收件人、配置响应规则。
 6. 回到「看板」查看整体健康度。
 
-### 5. 日常使用
+### 6. 日常使用
 
 - **查看状态**：「看板」看整体健康度，「探针列表」看单个探针状态。
 - **排查问题**：「探针详情 → 最近探测结果」查看状态码、耗时与失败原因；用「立即测试」查看规则逐条命中情况。
